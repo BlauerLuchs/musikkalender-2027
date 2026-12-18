@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f7f6f2">
-  <title>Ein Lied für jeden Tag – 2027</title>
+  <title>Ein Lied für jeden Tag</title>
 
   <style>
     * {
@@ -152,9 +152,9 @@
 <body>
 
   <header>
-    <p>365 Tage · 365 Lieder</p>
+    <p>373 Tage · 373 Lieder</p>
     <h1>Ein Lied für jeden Tag.</h1>
-    <div class="subtitle">Dein musikalischer Begleiter durch 2027.</div>
+    <div class="subtitle">Dein musikalischer Begleiter.</div>
   </header>
 
   <main>
@@ -179,11 +179,14 @@
   </main>
 
   <footer>
-    Mit Liebe zusammengestellt · 2027
+    Mit Liebe zusammengestellt · 2026–2027
   </footer>
 
   <script>
     const csvFile = "songs.csv";
+
+    const START_DATE = "2026-12-24";
+    const END_DATE = "2027-12-31";
 
     const monthNames = [
       "Januar", "Februar", "März", "April",
@@ -210,10 +213,18 @@
         } else if (char === "," && !insideQuotes) {
           row.push(field.trim());
           field = "";
-        } else if ((char === "\n" || char === "\r") && !insideQuotes) {
+        } else if (
+          (char === "\n" || char === "\r") &&
+          !insideQuotes
+        ) {
           if (char === "\r" && text[i + 1] === "\n") i++;
+
           row.push(field.trim());
-          if (row.some(value => value !== "")) rows.push(row);
+
+          if (row.some(value => value !== "")) {
+            rows.push(row);
+          }
+
           row = [];
           field = "";
         } else {
@@ -222,15 +233,20 @@
       }
 
       row.push(field.trim());
-      if (row.some(value => value !== "")) rows.push(row);
+
+      if (row.some(value => value !== "")) {
+        rows.push(row);
+      }
 
       const headers = rows.shift().map(h => h.trim().toLowerCase());
 
       return rows.map(values => {
         const song = {};
+
         headers.forEach((header, i) => {
           song[header] = values[i] || "";
         });
+
         return song;
       });
     }
@@ -238,6 +254,7 @@
     function getYouTubeId(url) {
       try {
         const parsed = new URL(url);
+
         if (parsed.hostname === "youtu.be") {
           return parsed.pathname.slice(1).split("/")[0];
         }
@@ -248,6 +265,7 @@
           }
 
           const parts = parsed.pathname.split("/");
+
           if (["embed", "shorts"].includes(parts[1])) {
             return parts[2];
           }
@@ -260,10 +278,16 @@
     }
 
     function formatDate(dateString) {
-      const [year, month, day] = dateString.split("-").map(Number);
+      const [year, month, day] =
+        dateString.split("-").map(Number);
+
       return new Date(year, month - 1, day).toLocaleDateString(
         "de-DE",
-        { day: "2-digit", month: "long", year: "numeric" }
+        {
+          day: "2-digit",
+          month: "long",
+          year: "numeric"
+        }
       );
     }
 
@@ -278,35 +302,48 @@
 
       const videoId = getYouTubeId(song.youtube_url);
 
-      let videoHTML = "";
+      content.replaceChildren();
 
       if (videoId) {
-        videoHTML = `
-          <div class="video">
-            <iframe
-              src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}"
-              title="YouTube-Videoplayer"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              referrerpolicy="strict-origin-when-cross-origin"
-              allowfullscreen>
-            </iframe>
-          </div>`;
+        const video = document.createElement("div");
+        video.className = "video";
+
+        const iframe = document.createElement("iframe");
+        iframe.src =
+          "https://www.youtube-nocookie.com/embed/" +
+          encodeURIComponent(videoId);
+
+        iframe.title = "YouTube-Videoplayer";
+        iframe.allow =
+          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        iframe.referrerPolicy = "strict-origin-when-cross-origin";
+        iframe.allowFullscreen = true;
+
+        video.appendChild(iframe);
+        content.appendChild(video);
       } else {
-        videoHTML = '<p class="message">Kein gültiger YouTube-Link vorhanden.</p>';
+        const error = document.createElement("p");
+        error.className = "message";
+        error.textContent = "Kein gültiger YouTube-Link vorhanden.";
+        content.appendChild(error);
       }
 
-      content.innerHTML = `
-        ${videoHTML}
-        <div class="song-title"></div>
-        <div class="artist"></div>
-      `;
+      const title = document.createElement("div");
+      title.className = "song-title";
+      title.textContent = song.title;
 
-      content.querySelector(".song-title").textContent = song.title;
-      content.querySelector(".artist").textContent = song.artist;
+      const artist = document.createElement("div");
+      artist.className = "artist";
+      artist.textContent =
+        song.artist + " · " + formatDate(song.date);
+
+      content.appendChild(title);
+      content.appendChild(artist);
     }
 
     function showHistory(songs) {
       const history = document.getElementById("history");
+      history.replaceChildren();
 
       if (songs.length === 0) {
         history.innerHTML =
@@ -317,23 +354,30 @@
       const grouped = {};
 
       songs.forEach(song => {
-        const month = Number(song.date.split("-")[1]) - 1;
-        if (!grouped[month]) grouped[month] = [];
-        grouped[month].push(song);
+        const monthKey = song.date.slice(0, 7);
+
+        if (!grouped[monthKey]) {
+          grouped[monthKey] = [];
+        }
+
+        grouped[monthKey].push(song);
       });
 
-      history.innerHTML = "";
+      Object.keys(grouped)
+        .sort()
+        .forEach(monthKey => {
+          const [year, month] = monthKey.split("-").map(Number);
 
-      Object.keys(grouped).sort((a, b) => Number(a) - Number(b))
-        .forEach(month => {
           const section = document.createElement("div");
           section.className = "month";
 
           const heading = document.createElement("h3");
-          heading.textContent = monthNames[month].toUpperCase();
+          heading.textContent =
+            monthNames[month - 1].toUpperCase() + " " + year;
+
           section.appendChild(heading);
 
-          grouped[month].forEach(song => {
+          grouped[monthKey].forEach(song => {
             const item = document.createElement("div");
             item.className = "song";
 
@@ -369,38 +413,49 @@
 
         const validSongs = songs.filter(song =>
           /^\d{4}-\d{2}-\d{2}$/.test(song.date) &&
-          song.date.startsWith("2027-") &&
+          song.date >= START_DATE &&
+          song.date <= END_DATE &&
           song.title &&
-          song.youtube_url
+          song.artist &&
+          song.youtube_url &&
+          getYouTubeId(song.youtube_url)
         );
 
-        const now = new Date("2027-01-01T12:00:00");
+        const dates = validSongs.map(song => song.date);
+
+        if (new Set(dates).size !== dates.length) {
+          throw new Error("Ein Datum kommt mehrfach in songs.csv vor.");
+        }
+
+        const now = new Date();
+
         const today = [
           now.getFullYear(),
           String(now.getMonth() + 1).padStart(2, "0"),
           String(now.getDate()).padStart(2, "0")
         ].join("-");
 
-        const start = "2027-01-01";
-        const end = "2027-12-31";
-
         const todayLabel = document.getElementById("today-date");
+        const heading = document.getElementById("today-heading");
 
-        if (today < start) {
-          todayLabel.textContent = "DER MUSIKKALENDER 2027";
-          document.getElementById("today-heading").textContent =
-            "Bald geht es los!";
+        if (today < START_DATE) {
+          todayLabel.textContent = "DER MUSIKKALENDER";
+          heading.textContent = "Bald geht es los!";
+
           document.getElementById("today-content").innerHTML =
-            '<p class="message">Am 1. Januar 2027 beginnt deine musikalische Reise.</p>';
-        } else if (today > end) {
-          todayLabel.textContent = "DAS JAHR 2027";
-          document.getElementById("today-heading").textContent =
-            "Ein Jahr voller Musik.";
+            '<p class="message">Am 24. Dezember 2026 beginnt deine musikalische Reise.</p>';
+
+        } else if (today > END_DATE) {
+          todayLabel.textContent = "DAS JAHR 2026–2027";
+          heading.textContent = "Ein Jahr voller Musik.";
+
           document.getElementById("today-content").innerHTML =
-            '<p class="message">Alle 365 Tage sind vergangen. Danke fürs Zuhören!</p>';
+            '<p class="message">Alle 373 Tage sind vergangen. Danke fürs Zuhören!</p>';
+
         } else {
           todayLabel.textContent =
             "DAS LIED DES TAGES · " + formatDate(today);
+
           showToday(validSongs.find(song => song.date === today));
         }
 
@@ -411,11 +466,13 @@
         showHistory(previousSongs);
 
       } catch (error) {
-        document.getElementById("today-content").innerHTML =
-          '<p class="message">Die Lieder konnten nicht geladen werden. Bitte überprüfe die songs.csv-Datei.</p>';
+        console.error(error);
+
+        document.getElementById("today-content").textContent =
+          "Die Lieder konnten nicht geladen werden. Bitte überprüfe die songs.csv-Datei.";
+
         document.getElementById("history").textContent =
           "Die Songliste ist momentan nicht verfügbar.";
-        console.error(error);
       }
     }
 
