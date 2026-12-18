@@ -1,0 +1,426 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f7f6f2">
+  <title>Ein Lied für jeden Tag – 2027</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #f7f6f2;
+      color: #292923;
+      font-family: Arial, sans-serif;
+      line-height: 1.6;
+    }
+
+    header {
+      text-align: center;
+      padding: 65px 20px 45px;
+    }
+
+    header p {
+      color: #88857d;
+      font-size: 12px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      font-family: Georgia, serif;
+      font-size: clamp(32px, 6vw, 52px);
+      font-weight: normal;
+      margin: 15px 0;
+    }
+
+    .subtitle {
+      color: #77746c;
+      font-size: 15px;
+    }
+
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 20px 70px;
+    }
+
+    h2 {
+      font-family: Georgia, serif;
+      font-size: 26px;
+      font-weight: normal;
+      margin-bottom: 20px;
+    }
+
+    .today {
+      background: white;
+      padding: 28px;
+      border-radius: 8px;
+      margin-bottom: 55px;
+    }
+
+    .date-label {
+      color: #88857d;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 15px;
+    }
+
+    .video {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #e9e7e1;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .video iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .song-title {
+      font-family: Georgia, serif;
+      font-size: 23px;
+      margin: 18px 0 3px;
+    }
+
+    .artist {
+      color: #88857d;
+      font-size: 14px;
+    }
+
+    .message {
+      color: #77746c;
+      padding: 15px 0;
+    }
+
+    .month {
+      margin-bottom: 30px;
+    }
+
+    .month h3 {
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: #88857d;
+      border-bottom: 1px solid #dedbd3;
+      padding-bottom: 10px;
+      margin-bottom: 0;
+    }
+
+    .song {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      padding: 13px 2px;
+      border-bottom: 1px solid #e9e7e1;
+    }
+
+    .song a {
+      color: #292923;
+      text-decoration: none;
+    }
+
+    .song a:hover {
+      text-decoration: underline;
+    }
+
+    .song-date {
+      color: #99968e;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    footer {
+      text-align: center;
+      padding: 30px 20px;
+      color: #99968e;
+      font-size: 12px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <p>365 Tage · 365 Lieder</p>
+    <h1>Ein Lied für jeden Tag.</h1>
+    <div class="subtitle">Dein musikalischer Begleiter durch 2027.</div>
+  </header>
+
+  <main>
+    <section class="today">
+      <div class="date-label" id="today-date">
+        DAS LIED DES TAGES
+      </div>
+
+      <h2 id="today-heading">Das heutige Lied</h2>
+
+      <div id="today-content">
+        <p class="message">Die Lieder werden geladen ...</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Die vergangenen Tage</h2>
+      <div id="history">
+        <p class="message">Die Songliste wird geladen ...</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Mit Liebe zusammengestellt · 2027
+  </footer>
+
+  <script>
+    const csvFile = "songs.csv";
+
+    const monthNames = [
+      "Januar", "Februar", "März", "April",
+      "Mai", "Juni", "Juli", "August",
+      "September", "Oktober", "November", "Dezember"
+    ];
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let insideQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+
+        if (char === '"') {
+          if (insideQuotes && text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            insideQuotes = !insideQuotes;
+          }
+        } else if (char === "," && !insideQuotes) {
+          row.push(field.trim());
+          field = "";
+        } else if ((char === "\n" || char === "\r") && !insideQuotes) {
+          if (char === "\r" && text[i + 1] === "\n") i++;
+          row.push(field.trim());
+          if (row.some(value => value !== "")) rows.push(row);
+          row = [];
+          field = "";
+        } else {
+          field += char;
+        }
+      }
+
+      row.push(field.trim());
+      if (row.some(value => value !== "")) rows.push(row);
+
+      const headers = rows.shift().map(h => h.trim().toLowerCase());
+
+      return rows.map(values => {
+        const song = {};
+        headers.forEach((header, i) => {
+          song[header] = values[i] || "";
+        });
+        return song;
+      });
+    }
+
+    function getYouTubeId(url) {
+      try {
+        const parsed = new URL(url);
+        if (parsed.hostname === "youtu.be") {
+          return parsed.pathname.slice(1).split("/")[0];
+        }
+
+        if (parsed.hostname.endsWith("youtube.com")) {
+          if (parsed.pathname === "/watch") {
+            return parsed.searchParams.get("v");
+          }
+
+          const parts = parsed.pathname.split("/");
+          if (["embed", "shorts"].includes(parts[1])) {
+            return parts[2];
+          }
+        }
+      } catch (error) {
+        return null;
+      }
+
+      return null;
+    }
+
+    function formatDate(dateString) {
+      const [year, month, day] = dateString.split("-").map(Number);
+      return new Date(year, month - 1, day).toLocaleDateString(
+        "de-DE",
+        { day: "2-digit", month: "long", year: "numeric" }
+      );
+    }
+
+    function showToday(song) {
+      const content = document.getElementById("today-content");
+
+      if (!song) {
+        content.innerHTML =
+          '<p class="message">Für heute ist noch kein Lied eingetragen.</p>';
+        return;
+      }
+
+      const videoId = getYouTubeId(song.youtube_url);
+
+      let videoHTML = "";
+
+      if (videoId) {
+        videoHTML = `
+          <div class="video">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}"
+              title="YouTube-Videoplayer"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen>
+            </iframe>
+          </div>`;
+      } else {
+        videoHTML = '<p class="message">Kein gültiger YouTube-Link vorhanden.</p>';
+      }
+
+      content.innerHTML = `
+        ${videoHTML}
+        <div class="song-title"></div>
+        <div class="artist"></div>
+      `;
+
+      content.querySelector(".song-title").textContent = song.title;
+      content.querySelector(".artist").textContent = song.artist;
+    }
+
+    function showHistory(songs) {
+      const history = document.getElementById("history");
+
+      if (songs.length === 0) {
+        history.innerHTML =
+          '<p class="message">Hier erscheinen die Lieder der vergangenen Tage.</p>';
+        return;
+      }
+
+      const grouped = {};
+
+      songs.forEach(song => {
+        const month = Number(song.date.split("-")[1]) - 1;
+        if (!grouped[month]) grouped[month] = [];
+        grouped[month].push(song);
+      });
+
+      history.innerHTML = "";
+
+      Object.keys(grouped).sort((a, b) => Number(a) - Number(b))
+        .forEach(month => {
+          const section = document.createElement("div");
+          section.className = "month";
+
+          const heading = document.createElement("h3");
+          heading.textContent = monthNames[month].toUpperCase();
+          section.appendChild(heading);
+
+          grouped[month].forEach(song => {
+            const item = document.createElement("div");
+            item.className = "song";
+
+            const link = document.createElement("a");
+            link.href = song.youtube_url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = song.title;
+
+            const date = document.createElement("span");
+            date.className = "song-date";
+            date.textContent = song.date.slice(8, 10) + ".";
+
+            item.appendChild(link);
+            item.appendChild(date);
+            section.appendChild(item);
+          });
+
+          history.appendChild(section);
+        });
+    }
+
+    async function init() {
+      try {
+        const response = await fetch(csvFile);
+
+        if (!response.ok) {
+          throw new Error("Die Datei songs.csv konnte nicht geladen werden.");
+        }
+
+        const text = await response.text();
+        const songs = parseCSV(text);
+
+        const validSongs = songs.filter(song =>
+          /^\d{4}-\d{2}-\d{2}$/.test(song.date) &&
+          song.date.startsWith("2027-") &&
+          song.title &&
+          song.youtube_url
+        );
+
+        const now = new Date();
+        const today = [
+          now.getFullYear(),
+          String(now.getMonth() + 1).padStart(2, "0"),
+          String(now.getDate()).padStart(2, "0")
+        ].join("-");
+
+        const start = "2027-01-01";
+        const end = "2027-12-31";
+
+        const todayLabel = document.getElementById("today-date");
+
+        if (today < start) {
+          todayLabel.textContent = "DER MUSIKKALENDER 2027";
+          document.getElementById("today-heading").textContent =
+            "Bald geht es los!";
+          document.getElementById("today-content").innerHTML =
+            '<p class="message">Am 1. Januar 2027 beginnt deine musikalische Reise.</p>';
+        } else if (today > end) {
+          todayLabel.textContent = "DAS JAHR 2027";
+          document.getElementById("today-heading").textContent =
+            "Ein Jahr voller Musik.";
+          document.getElementById("today-content").innerHTML =
+            '<p class="message">Alle 365 Tage sind vergangen. Danke fürs Zuhören!</p>';
+        } else {
+          todayLabel.textContent =
+            "DAS LIED DES TAGES · " + formatDate(today);
+          showToday(validSongs.find(song => song.date === today));
+        }
+
+        const previousSongs = validSongs
+          .filter(song => song.date < today)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        showHistory(previousSongs);
+
+      } catch (error) {
+        document.getElementById("today-content").innerHTML =
+          '<p class="message">Die Lieder konnten nicht geladen werden. Bitte überprüfe die songs.csv-Datei.</p>';
+        document.getElementById("history").textContent =
+          "Die Songliste ist momentan nicht verfügbar.";
+        console.error(error);
+      }
+    }
+
+    init();
+  </script>
+
+</body>
+</html>
